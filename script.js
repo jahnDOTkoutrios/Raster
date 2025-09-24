@@ -56,9 +56,24 @@ class TextRasterizer {
     this.noGradientMode = false;
     this.musicMode = false;
     this.playheadX = 0;
-    this.playheadSpeed = 2; // pixels per frame
+    this.playheadSpeed = 2; // pixels per frame (legacy, kept for compatibility)
     this.playheadAnimationId = null;
     this.isPlaying = false;
+
+    // Pendulum properties
+    this.pendulumCenter = 0; // Center position of pendulum swing
+    this.pendulumAmplitude = 0; // How far the pendulum swings
+    this.pendulumFrequency = 0.012; // How fast the pendulum swings (radians per frame) - balanced speed
+    this.pendulumPhase = 0; // Current phase of pendulum oscillation
+    this.pendulumTime = 0; // Time counter for pendulum
+
+    // Mouse control for delay
+    this.mouseX = 0;
+    this.mouseY = 0;
+    this.isMouseOverCanvas = false;
+    this.currentDelayTime = 0.4; // Default delay time
+    this.currentDelayFeedback = 0.6; // Default feedback
+
     this.selectedSynthType = 1; // Default to synth type 1
     this.morphProgress = 0; // 0-100%
     this.isMorphing = false;
@@ -77,13 +92,25 @@ class TextRasterizer {
     this.midiEnabled = false; // MIDI output toggle
     this.audioMuted = false; // Audio mute toggle
     this.drumSamples = new Map(); // Store loaded drum samples
+    // Pentatonic minor scale: A minor pentatonic (A, C, D, E, G)
+    // Extended to cover 12 notes across 3 octaves for better range
     this.pentatonicNotes = [
-      783.99, 440.0, 392.0, 349.23, 329.63, 293.66, 261.63, 246.94, 220.0,
-      196.0, 174.61, 146.83,
-    ]; // G5, A4, G4, F4, E4, D4, C4, B3, A3, G3, F3, D3 (Hz) - highest to lowest
+      880.0, // A5
+      659.25, // E5
+      587.33, // D5
+      523.25, // C5
+      392.0, // G4
+      440.0, // A4
+      329.63, // E4
+      293.66, // D4
+      261.63, // C4
+      196.0, // G3
+      220.0, // A3
+      164.81, // E3
+    ]; // A5, E5, D5, C5, G4, A4, E4, D4, C4, G3, A3, E3 (Hz) - highest to lowest
 
-    // MIDI note numbers corresponding to pentatonic scale (row 0 = highest note)
-    this.midiNotes = [79, 69, 67, 65, 64, 62, 60, 59, 57, 55, 53, 51]; // G5, A4, G4, F4, E4, D4, C4, B3, A3, G3, F3, D3
+    // MIDI note numbers corresponding to pentatonic minor scale (row 0 = highest note)
+    this.midiNotes = [81, 76, 74, 72, 67, 69, 64, 62, 60, 55, 57, 52]; // A5, E5, D5, C5, G4, A4, E4, D4, C4, G3, A3, E3
     this.morphDirection = 1; // 1 for forward, -1 for backward
     this.morphPaused = false;
     this.fontFamily =
@@ -220,7 +247,24 @@ class TextRasterizer {
       this.rasterizeText();
     });
 
-    // Handle escape key to blur text inputs and O key for font upload
+    // Handle mouse movement for delay control
+    this.canvas.addEventListener("mousemove", (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      this.mouseX = e.clientX - rect.left;
+      this.mouseY = e.clientY - rect.top;
+      this.isMouseOverCanvas = true;
+      this.updateDelayFromMouse();
+    });
+
+    this.canvas.addEventListener("mouseleave", () => {
+      this.isMouseOverCanvas = false;
+    });
+
+    this.canvas.addEventListener("mouseenter", () => {
+      this.isMouseOverCanvas = true;
+    });
+
+    // Handle escape key to blur text inputs
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         if (
@@ -230,10 +274,6 @@ class TextRasterizer {
           document.activeElement.blur();
           e.preventDefault();
         }
-      } else if (e.key === "o" || e.key === "O") {
-        // Trigger font upload
-        this.fontUpload.click();
-        e.preventDefault();
       }
     });
 
@@ -275,6 +315,10 @@ class TextRasterizer {
         } else if (e.key === "0") {
           e.preventDefault();
           this.toggleAudioMute();
+        } else if (e.key === "o" || e.key === "O") {
+          e.preventDefault();
+          // Trigger font upload
+          this.fontUpload.click();
         }
       }
     });
@@ -370,10 +414,33 @@ class TextRasterizer {
     this.rasterizeText();
   }
 
-  updateMusicMode() {
+  async updateMusicMode() {
     if (this.musicModeToggle) {
       this.musicMode = this.musicModeToggle.checked;
-      this.toggleMusicMode();
+
+      if (this.musicMode) {
+        // Set default values for music mode
+        this.barGap = 1;
+        this.maxWidth = 17;
+
+        // Update UI sliders to reflect the values
+        this.barGapSlider.value = this.barGap;
+        this.maxWidthSlider.value = this.maxWidth;
+
+        this.initializeAudio();
+        const midiSuccess = await this.initializeMIDI(); // Initialize MIDI when entering music mode
+        if (midiSuccess) {
+          this.midiEnabled = true;
+        }
+        this.startPlayhead();
+      } else {
+        this.stopPlayhead();
+        this.stopAllSounds();
+        // Disable MIDI when exiting music mode
+        this.midiEnabled = false;
+      }
+
+      this.rasterizeText();
     }
   }
 
@@ -601,6 +668,32 @@ class TextRasterizer {
     this.audioMuted = !this.audioMuted;
   }
 
+  updateDelayFromMouse() {
+    if (!this.delay || !this.isMouseOverCanvas) return;
+
+    // Get canvas dimensions
+    const canvasWidth = this.canvas.width / (window.devicePixelRatio || 1);
+    const canvasHeight = this.canvas.height / (window.devicePixelRatio || 1);
+
+    // Map mouse X to delay time (left = short delay, right = long delay)
+    // Range: 0.05 to 0.8 seconds (20ms to 800ms)
+    const normalizedX = this.mouseX / canvasWidth;
+    const delayTime = 0.05 + normalizedX * 0.75; // 0.05 to 0.8 seconds
+
+    // Map mouse Y to feedback (top = no feedback, bottom = high feedback)
+    // Range: 0.1 to 0.9
+    const normalizedY = 1 - this.mouseY / canvasHeight; // Invert Y (top = 1, bottom = 0)
+    const feedback = 0.1 + normalizedY * 0.8; // 0.1 to 0.9
+
+    // Update delay parameters
+    this.delay.delayTime.value = delayTime;
+    this.delay.feedback.value = feedback;
+
+    // Store values for display
+    this.currentDelayTime = delayTime;
+    this.currentDelayFeedback = feedback;
+  }
+
   initializeAudio() {
     if (!Tone.context.state || Tone.context.state !== "running") {
       Tone.start();
@@ -612,8 +705,8 @@ class TextRasterizer {
     if (!this.reverb) {
       // Create delay for echo effect
       this.delay = new Tone.PingPongDelay({
-        delayTime: "16n",
-        feedback: 0.6,
+        delayTime: this.currentDelayTime,
+        feedback: this.currentDelayFeedback,
         wet: 0.4,
       }).toDestination();
 
@@ -958,9 +1051,22 @@ class TextRasterizer {
     if (this.playheadAnimationId) return;
 
     this.isPlaying = true;
-    // Calculate text bounds and start playhead just before first letter
+    // Calculate text bounds and setup pendulum
     this.calculateTextBounds();
-    this.playheadX = this.textStartX - 50; // Start 50px before first letter
+
+    // Setup pendulum properties
+    this.pendulumCenter = (this.textStartX + this.textEndX) / 2; // Center between start and end
+
+    // Calculate minimum amplitude needed to cover full text + padding
+    const textWidth = this.textEndX - this.textStartX;
+    const padding = 100; // Padding before and after text
+    const minAmplitude = textWidth / 2 + padding;
+
+    // Use the larger of: fixed amplitude (400px) or minimum needed for coverage
+    this.pendulumAmplitude = Math.max(400, minAmplitude);
+
+    this.pendulumTime = 0; // Reset time
+    this.pendulumPhase = -Math.PI / 2; // Start at left (sin(-π/2) = -1, so leftmost position)
 
     const animate = () => {
       if (!this.isPlaying || !this.musicMode) {
@@ -968,12 +1074,15 @@ class TextRasterizer {
         return;
       }
 
-      this.playheadX += this.playheadSpeed;
+      // Update pendulum time
+      this.pendulumTime += this.pendulumFrequency;
 
-      // Reset playhead when it reaches the end of text plus some padding
-      if (this.playheadX > this.textEndX + 100) {
-        this.playheadX = this.textStartX - 50; // Loop back to start
-      }
+      // Calculate pendulum position using sine wave
+      // Using sine gives smooth oscillation, cos(0) starts at center
+      this.playheadX =
+        this.pendulumCenter +
+        this.pendulumAmplitude *
+          Math.sin(this.pendulumTime + this.pendulumPhase);
 
       this.rasterizeText();
 
@@ -1076,8 +1185,23 @@ class TextRasterizer {
         const noteIndex = Math.floor(
           (rowIndex / (maxRows - 1)) * (this.pentatonicNotes.length - 1)
         );
-        frequency = this.pentatonicNotes[noteIndex];
-        midiNoteIndex = noteIndex;
+
+        // Apply baseline shift as pitch transposition
+        // Map baseline shift (-500 to 500) to semitone transposition (+12 to -12)
+        // Negative baseline (text lower) = higher pitch, positive baseline (text higher) = lower pitch
+        const semitoneTransposition = -(this.baselineShift / 500) * 12;
+
+        // Calculate transposed frequency using 12-tone equal temperament
+        // Each semitone multiplies frequency by 2^(1/12)
+        const baseFrequency = this.pentatonicNotes[noteIndex];
+        frequency = baseFrequency * Math.pow(2, semitoneTransposition / 12);
+
+        // For MIDI, transpose the note index
+        const midiTransposition = Math.round(semitoneTransposition);
+        midiNoteIndex = Math.max(
+          0,
+          Math.min(this.midiNotes.length - 1, noteIndex + midiTransposition)
+        );
       }
 
       // Find the specific bar being hit by playhead
@@ -1632,16 +1756,16 @@ class TextRasterizer {
 
     // Draw playhead in music mode
     if (this.musicMode && this.isPlaying) {
-      // Draw a thin, crisp playhead
+      // Draw a thin, crisp playhead with difference blend mode
       this.ctx.save();
       this.ctx.globalAlpha = 1;
-      this.ctx.globalCompositeOperation = "source-over";
+      this.ctx.globalCompositeOperation = "difference";
       this.ctx.strokeStyle = "transparent";
       this.ctx.lineWidth = 0;
       this.ctx.imageSmoothingEnabled = false;
 
-      // Draw playhead with color based on mode
-      this.ctx.fillStyle = this.darkMode ? "#FFFFFF" : "#000000";
+      // Draw playhead in white for difference blend effect
+      this.ctx.fillStyle = "#FFFFFF";
       // Use Math.floor to ensure pixel-perfect positioning
       const pixelX = Math.floor(this.playheadX);
       this.ctx.fillRect(pixelX, 0, 2, this.canvas.height);
@@ -1655,6 +1779,11 @@ class TextRasterizer {
     } else {
       // Draw hover overlay when not in debug mode
       this.drawHoverOverlay();
+
+      // Draw delay values when in music mode and mouse is over canvas
+      if (this.musicMode && this.isMouseOverCanvas) {
+        this.drawDelayValues();
+      }
     }
   }
 
@@ -2046,12 +2175,58 @@ class TextRasterizer {
     this.ctx.textAlign = "left";
 
     // Position values in top-left corner
-    const valueText = `Size: ${this.fontSize}\nSpace: ${this.fontSpacing}\nGap: ${this.barGap}\nMin: ${this.minWidth}\nMax: ${this.maxWidth}\nStart: ${this.gradientStart}\nEnd: ${this.gradientEnd}\nSmooth: ${this.gradientSmooth}\nBase: ${this.baselineShift}`;
+    let valueText = `Size: ${this.fontSize}\nSpace: ${this.fontSpacing}\nGap: ${this.barGap}\nMin: ${this.minWidth}\nMax: ${this.maxWidth}\nStart: ${this.gradientStart}\nEnd: ${this.gradientEnd}\nSmooth: ${this.gradientSmooth}\nBase: ${this.baselineShift}`;
+
+    // Add delay values if in music mode and mouse is over canvas
+    if (this.musicMode && this.isMouseOverCanvas) {
+      valueText += `\n\n${(this.currentDelayTime * 1000).toFixed(0)} ms`;
+    }
+
     const lines = valueText.split("\n");
 
     for (let i = 0; i < lines.length; i++) {
       this.ctx.fillText(lines[i], 20, 30 + i * 20);
     }
+  }
+
+  drawDelayValues() {
+    // Draw delay values near the mouse position
+    const canvasWidth = this.canvas.width / (window.devicePixelRatio || 1);
+    const canvasHeight = this.canvas.height / (window.devicePixelRatio || 1);
+
+    // Position the text near the mouse but offset to avoid covering the cursor
+    let textX = this.mouseX + 20;
+    let textY = this.mouseY - 10;
+
+    // Adjust position if too close to edges
+    if (textX > canvasWidth - 100) {
+      textX = this.mouseX - 120;
+    }
+    if (textY < 20) {
+      textY = this.mouseY + 25;
+    }
+
+    // Ensure text stays within canvas bounds
+    textX = Math.max(10, Math.min(canvasWidth - 110, textX));
+    textY = Math.max(10, Math.min(canvasHeight - 40, textY));
+
+    // Set up text styling with difference blend mode
+    this.ctx.save();
+    this.ctx.globalCompositeOperation = "difference";
+    this.ctx.fillStyle = "#ffffff"; // Always white for difference blend
+    this.ctx.font =
+      "12px 'Helvetica Neue Condensed Black', 'Helvetica Neue Condensed', 'Arial Narrow', Arial, sans-serif";
+    this.ctx.textAlign = "left";
+    this.ctx.textBaseline = "top";
+
+    // Draw text without background or labels - only delay time
+    this.ctx.fillText(
+      `${(this.currentDelayTime * 1000).toFixed(0)} ms`,
+      textX,
+      textY
+    );
+
+    this.ctx.restore();
   }
 
   drawHoverOverlay() {
