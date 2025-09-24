@@ -1,0 +1,529 @@
+@font-face {
+    font-family: 'Helvetica Neue Condensed Black';
+    src: url('helvetica-neue-black-condensed.ttf') format('truetype');
+    font-weight: 900;
+    font-style: normal;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Helvetica Neue Condensed Black', 'Helvetica Neue Condensed', 'Arial Narrow', Arial, sans-serif;
+    background: #fff;
+    height: 100vh;
+    margin: 0;
+    padding: 0;
+    color: #000;
+    overflow: hidden;
+    transition: filter 0.3s ease;
+}
+
+body.dark-mode {
+    background: #000;
+    color: #fff;
+}
+
+/* Dark mode slider overrides - removed background to avoid overriding track colors */
+
+body.dark-mode #fontSize::-webkit-slider-thumb, 
+body.dark-mode #fontSpacing::-webkit-slider-thumb,
+body.dark-mode #barGap::-webkit-slider-thumb, 
+body.dark-mode #maxWidth::-webkit-slider-thumb, 
+body.dark-mode #minWidth::-webkit-slider-thumb, 
+body.dark-mode #gradientStart::-webkit-slider-thumb, 
+body.dark-mode #gradientEnd::-webkit-slider-thumb,
+body.dark-mode #gradientSmooth::-webkit-slider-thumb,
+body.dark-mode #baselineShift::-webkit-slider-thumb,
+body.dark-mode #textSlant::-webkit-slider-thumb {
+    background: #fff;
+    border: 2px solid #000;
+}
+
+body.dark-mode #fontSize::-moz-range-thumb, 
+body.dark-mode #fontSpacing::-moz-range-thumb,
+body.dark-mode #barGap::-moz-range-thumb, 
+body.dark-mode #maxWidth::-moz-range-thumb, 
+body.dark-mode #minWidth::-moz-range-thumb, 
+body.dark-mode #gradientStart::-moz-range-thumb, 
+body.dark-mode #gradientEnd::-moz-range-thumb,
+body.dark-mode #gradientSmooth::-moz-range-thumb,
+body.dark-mode #baselineShift::-moz-range-thumb,
+body.dark-mode #textSlant::-moz-range-thumb {
+    background: #fff;
+    border: 2px solid #000;
+}
+
+body.dark-mode #roundedCorners, body.dark-mode #verticalMode, body.dark-mode #reverseMode, body.dark-mode #musicMode, body.dark-mode #midiMode {
+    accent-color: #fff;
+    background: #000;
+    border: 2px solid #fff;
+}
+
+body.dark-mode #roundedCorners:checked, body.dark-mode #verticalMode:checked, body.dark-mode #reverseMode:checked, body.dark-mode #musicMode:checked, body.dark-mode #midiMode:checked {
+    background: #fff;
+}
+
+/* Dark mode morph controls - removed background to avoid overriding track colors */
+
+body.dark-mode #morphProgress::-webkit-slider-thumb {
+    background: #fff;
+    border: 2px solid #000;
+}
+
+body.dark-mode #morphProgress::-moz-range-thumb {
+    background: #fff;
+    border: 2px solid #000;
+}
+
+.container {
+    position: relative;
+    text-align: center;
+    width: 100vw;
+    height: 100vh;
+}
+
+.input-container {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+#textInput, #textInput2 {
+    font-family: 'Helvetica Neue Condensed Black', 'Helvetica Neue Condensed', 'Arial Narrow', Arial, sans-serif;
+    font-size: 1.2rem;
+    font-weight: 900;
+    padding: 12px 16px;
+    border: 2px solid currentColor;
+    background: transparent;
+    color: inherit;
+    width: 300px;
+    text-align: center;
+    letter-spacing: 0.05em;
+}
+
+body.dark-mode #textInput, body.dark-mode #textInput2 {
+    background: #000;
+}
+
+#textInput:focus, #textInput2:focus {
+    outline: none;
+}
+
+#textInput::selection, #textInput2::selection {
+    background: #888;
+    color: #000;
+}
+
+/* Global text selection styling */
+::selection {
+    background: #888;
+    color: #000;
+}
+
+::-moz-selection {
+    background: #888;
+    color: #000;
+}
+
+.canvas-container {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+#rasterCanvas {
+    background: #fff;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+}
+
+body.dark-mode #rasterCanvas {
+    background: #000;
+}
+
+.controls {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.mode-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#logarithmicMode {
+    width: 16px;
+    height: 16px;
+    accent-color: #000;
+    cursor: pointer;
+}
+
+.controls label {
+    font-size: 0.75rem;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+    font-variant-numeric: tabular-nums;
+}
+
+#fontSize, #fontSpacing, #barGap, #maxWidth, #minWidth, #gradientStart, #gradientEnd, #gradientSmooth, #baselineShift, #textSlant {
+    width: 70px;
+    height: 2px;
+    background: #000;
+    outline: none;
+    -webkit-appearance: none;
+    border-radius: 1px;
+    opacity: 1;
+}
+
+#fontSize::-webkit-slider-track, #fontSpacing::-webkit-slider-track, #barGap::-webkit-slider-track, #maxWidth::-webkit-slider-track, #minWidth::-webkit-slider-track, #gradientStart::-webkit-slider-track, #gradientEnd::-webkit-slider-track, #gradientSmooth::-webkit-slider-track, #baselineShift::-webkit-slider-track, #textSlant::-webkit-slider-track {
+    background: #000;
+    height: 2px;
+    border-radius: 1px;
+}
+
+#fontSize::-webkit-slider-thumb, #fontSpacing::-webkit-slider-thumb, #barGap::-webkit-slider-thumb, #maxWidth::-webkit-slider-thumb, #minWidth::-webkit-slider-thumb, #gradientStart::-webkit-slider-thumb, #gradientEnd::-webkit-slider-thumb, #gradientSmooth::-webkit-slider-thumb, #baselineShift::-webkit-slider-thumb, #textSlant::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    background: #000;
+    cursor: pointer;
+    border: 2px solid #fff;
+}
+
+#fontSize::-moz-range-thumb, #fontSpacing::-moz-range-thumb, #barGap::-moz-range-thumb, #maxWidth::-moz-range-thumb, #minWidth::-moz-range-thumb, #gradientStart::-moz-range-thumb, #gradientEnd::-moz-range-thumb, #gradientSmooth::-moz-range-thumb, #baselineShift::-moz-range-thumb, #textSlant::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    background: #000;
+    cursor: pointer;
+    border: 2px solid #fff;
+    border-radius: 50%;
+}
+
+#fontSize::-moz-range-track, #fontSpacing::-moz-range-track, #barGap::-moz-range-track, #maxWidth::-moz-range-track, #minWidth::-moz-range-track, #gradientStart::-moz-range-track, #gradientEnd::-moz-range-track, #gradientSmooth::-moz-range-track, #baselineShift::-moz-range-track, #textSlant::-moz-range-track {
+    background: #000;
+    height: 2px;
+    border-radius: 1px;
+    border: none;
+}
+
+
+.rounded-toggle, .vertical-toggle, .reverse-toggle, .toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#roundedCorners, #verticalMode, #reverseMode, #musicMode, #midiMode {
+    width: 16px;
+    height: 16px;
+    accent-color: #000;
+    cursor: pointer;
+    border-radius: 50%;
+    appearance: none;
+    background: #fff;
+    border: 2px solid #000;
+}
+
+#roundedCorners:checked, #verticalMode:checked, #reverseMode:checked, #musicMode:checked, #midiMode:checked {
+    background: #000;
+}
+
+.morph-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+#morphProgress {
+    width: 70px;
+    height: 2px;
+    background: #000;
+    outline: none;
+    -webkit-appearance: none;
+    border-radius: 1px;
+    opacity: 1;
+}
+
+#morphProgress::-webkit-slider-track {
+    background: #000;
+    height: 2px;
+    border-radius: 1px;
+}
+
+#morphProgress::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    background: #000;
+    cursor: pointer;
+    border: 2px solid #fff;
+}
+
+#morphProgress::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    background: #000;
+    cursor: pointer;
+    border: 2px solid #fff;
+    border-radius: 50%;
+}
+
+#morphProgress::-moz-range-track {
+    background: #000;
+    height: 2px;
+    border-radius: 1px;
+    border: none;
+}
+
+#playMorph, #pauseMorph {
+    font-family: 'Helvetica Neue Condensed Black', 'Helvetica Neue Condensed', 'Arial Narrow', Arial, sans-serif;
+    font-size: 0.75rem;
+    font-weight: 900;
+    padding: 6px 12px;
+    border: 2px solid currentColor;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+}
+
+body.dark-mode #playMorph, body.dark-mode #pauseMorph {
+    background: #000;
+}
+
+#playMorph:hover, #pauseMorph:hover {
+    background: #000;
+    color: #fff;
+}
+
+body.dark-mode #playMorph:hover, body.dark-mode #pauseMorph:hover {
+    background: #fff;
+    color: #000;
+}
+
+
+@media (max-width: 768px) {
+    .container {
+        padding: 10px;
+    }
+    
+    .input-container {
+        padding: 10px;
+        gap: 10px;
+    }
+    
+    #textInput, #textInput2 {
+        font-size: 1rem;
+        padding: 8px 12px;
+        width: 100%;
+        max-width: 300px;
+        min-width: 200px;
+    }
+    
+    .canvas-container {
+        padding: 0 10px;
+        height: calc(100vh - 120px);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+    
+    #rasterCanvas {
+        width: 100%;
+        height: calc(100vh - 120px);
+        max-height: calc(100vh - 120px);
+    }
+    
+    .controls {
+        padding: 8px;
+        gap: 8px;
+        flex-wrap: wrap;
+        justify-content: center;
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+        border-top: 1px solid #ddd;
+        height: 100px;
+        overflow-y: auto;
+    }
+    
+    body.dark-mode .controls {
+        background: rgba(0, 0, 0, 0.95);
+        border-top: 1px solid #333;
+    }
+    
+    .controls label {
+        font-size: 0.7rem;
+        min-width: 40px;
+    }
+    
+    #fontSize, #fontSpacing, #barGap, #maxWidth, #minWidth, #gradientStart, #gradientEnd, #gradientSmooth, #baselineShift, #textSlant, #morphProgress {
+        width: 50px;
+        height: 2px;
+    }
+    
+    .morph-controls {
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    
+    #playMorph, #pauseMorph {
+        font-size: 0.7rem;
+        padding: 4px 8px;
+        min-width: 50px;
+    }
+    
+    .rounded-toggle, .vertical-toggle, .reverse-toggle, .toggle {
+        gap: 4px;
+    }
+    
+    #roundedCorners, #verticalMode, #reverseMode, #musicMode, #midiMode {
+        width: 14px;
+        height: 14px;
+    }
+}
+
+@media (max-width: 480px) {
+    .input-container {
+        flex-direction: column;
+        align-items: center;
+    }
+    
+    #textInput, #textInput2 {
+        max-width: 280px;
+        min-width: 180px;
+    }
+    
+    .canvas-container {
+        height: calc(100vh - 100px);
+    }
+    
+    #rasterCanvas {
+        height: calc(100vh - 100px);
+        max-height: calc(100vh - 100px);
+    }
+    
+    .controls {
+        gap: 6px;
+        padding: 6px;
+        height: 90px;
+    }
+    
+    .controls label {
+        font-size: 0.65rem;
+        min-width: 35px;
+    }
+    
+    #fontSize, #fontSpacing, #barGap, #maxWidth, #minWidth, #gradientStart, #gradientEnd, #gradientSmooth, #baselineShift, #textSlant, #morphProgress {
+        width: 40px;
+    }
+    
+    #playMorph, #pauseMorph {
+        font-size: 0.65rem;
+        padding: 3px 6px;
+        min-width: 45px;
+    }
+    
+    #roundedCorners, #verticalMode, #reverseMode, #musicMode, #midiMode {
+        width: 12px;
+        height: 12px;
+    }
+}
+
+/* Dark mode slider overrides - moved to end to ensure they override base styles */
+body.dark-mode #fontSize::-webkit-slider-track, 
+body.dark-mode #fontSpacing::-webkit-slider-track,
+body.dark-mode #barGap::-webkit-slider-track, 
+body.dark-mode #maxWidth::-webkit-slider-track, 
+body.dark-mode #minWidth::-webkit-slider-track, 
+body.dark-mode #gradientStart::-webkit-slider-track, 
+body.dark-mode #gradientEnd::-webkit-slider-track,
+body.dark-mode #gradientSmooth::-webkit-slider-track,
+body.dark-mode #baselineShift::-webkit-slider-track,
+body.dark-mode #textSlant::-webkit-slider-track {
+    background: #fff !important;
+}
+
+body.dark-mode #fontSize, 
+body.dark-mode #fontSpacing,
+body.dark-mode #barGap, 
+body.dark-mode #maxWidth, 
+body.dark-mode #minWidth, 
+body.dark-mode #gradientStart, 
+body.dark-mode #gradientEnd,
+body.dark-mode #gradientSmooth,
+body.dark-mode #baselineShift,
+body.dark-mode #textSlant {
+    background: #fff !important;
+}
+
+body.dark-mode #morphProgress::-webkit-slider-track {
+    background: #fff !important;
+}
+
+body.dark-mode #fontSize::-moz-range-track, 
+body.dark-mode #fontSpacing::-moz-range-track,
+body.dark-mode #barGap::-moz-range-track, 
+body.dark-mode #maxWidth::-moz-range-track, 
+body.dark-mode #minWidth::-moz-range-track, 
+body.dark-mode #gradientStart::-moz-range-track, 
+body.dark-mode #gradientEnd::-moz-range-track,
+body.dark-mode #gradientSmooth::-moz-range-track,
+body.dark-mode #baselineShift::-moz-range-track,
+body.dark-mode #textSlant::-moz-range-track {
+    background: #fff !important;
+}
+
+body.dark-mode #fontSize, 
+body.dark-mode #fontSpacing,
+body.dark-mode #barGap, 
+body.dark-mode #maxWidth, 
+body.dark-mode #minWidth, 
+body.dark-mode #gradientStart, 
+body.dark-mode #gradientEnd,
+body.dark-mode #gradientSmooth,
+body.dark-mode #baselineShift,
+body.dark-mode #textSlant {
+    background: #fff !important;
+}
+
+body.dark-mode #morphProgress::-moz-range-track {
+    background: #fff !important;
+}
+
+body.dark-mode #morphProgress {
+    background: #fff !important;
+}
